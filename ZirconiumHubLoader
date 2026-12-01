@@ -34,7 +34,7 @@ getgenv().ZircLoader = {
 local GameRegistry = {
 	[66654135] = {
 		Name = "Murder Mystery 2",
-		Url = "https://githubusercontent.com"
+		Url = "https://raw.githubusercontent.com/yuppieimdead/ZirconiumHub/refs/heads/main/ZirconiumHubMM2"
   }
 }
 
