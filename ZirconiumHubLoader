@@ -1,0 +1,186 @@
+if not game:IsLoaded() then
+	game.Loaded:Wait()
+end
+
+local Players = game:GetService("Players")
+local TweenService = game:GetService("TweenService")
+local CoreGui = game:GetService("CoreGui")
+
+local localPlayer = Players.LocalPlayer or Players.PlayerAdded:Wait()
+
+local CONFIG_FOLDER = "ZircConfig"
+if typeof(isfolder) == "function" and typeof(makefolder) == "function" then
+	if not isfolder(CONFIG_FOLDER) then
+		pcall(function()
+			makefolder(CONFIG_FOLDER)
+		end)
+	end
+end
+
+local universeId = tostring(game.GameId)
+local placeId = tostring(game.PlaceId)
+
+local perGameConfigFile = string.format("%s/Zirc_%s.json", CONFIG_FOLDER, universeId)
+local perGameAutoLoadFile = string.format("%s/Zirc_%s_AutoLoad.txt", CONFIG_FOLDER, universeId)
+
+getgenv().ZircLoader = {
+	Folder = CONFIG_FOLDER,
+	GameId = game.GameId,
+	PlaceId = game.PlaceId,
+	ConfigFile = perGameConfigFile,
+	AutoLoadFile = perGameAutoLoadFile
+}
+
+local GameRegistry = {
+	[66654135] = {
+		Name = "Murder Mystery 2",
+		Url = "https://githubusercontent.com"
+  }
+}
+
+local PlaceOverrides = {}
+
+local function getGuiParent()
+	local ok, hui = pcall(function()
+		return gethui and gethui()
+	end)
+	if ok and hui then
+		return hui
+	end
+	if CoreGui then
+		return CoreGui
+	end
+	return localPlayer:WaitForChild("PlayerGui")
+end
+
+local loaderGui = Instance.new("ScreenGui")
+loaderGui.Name = "ZircLoaderGui"
+loaderGui.ResetOnSpawn = false
+loaderGui.IgnoreGuiInset = true
+loaderGui.DisplayOrder = 999
+loaderGui.Parent = getGuiParent()
+
+local card = Instance.new("Frame")
+card.Size = UDim2.new(0, 290, 0, 74)
+card.Position = UDim2.new(1, 20, 1, -90)
+card.BackgroundColor3 = Color3.fromRGB(24, 24, 32)
+card.BorderSizePixel = 0
+card.Parent = loaderGui
+
+local cardCorner = Instance.new("UICorner")
+cardCorner.CornerRadius = UDim.new(0, 10)
+cardCorner.Parent = card
+
+local cardStroke = Instance.new("UIStroke")
+cardStroke.Thickness = 1
+cardStroke.Color = Color3.fromRGB(55, 60, 78)
+cardStroke.Parent = card
+
+local titleLbl = Instance.new("TextLabel")
+titleLbl.Size = UDim2.new(1, -24, 0, 20)
+titleLbl.Position = UDim2.new(0, 12, 0, 8)
+titleLbl.BackgroundTransparency = 1
+titleLbl.Text = "Zirc Hub Loader"
+titleLbl.TextColor3 = Color3.fromRGB(240, 240, 248)
+titleLbl.Font = Enum.Font.GothamBold
+titleLbl.TextSize = 13
+titleLbl.TextXAlignment = Enum.TextXAlignment.Left
+titleLbl.Parent = card
+
+local statusLbl = Instance.new("TextLabel")
+statusLbl.Size = UDim2.new(1, -24, 0, 18)
+statusLbl.Position = UDim2.new(0, 12, 0, 29)
+statusLbl.BackgroundTransparency = 1
+statusLbl.Text = "Detecting game..."
+statusLbl.TextColor3 = Color3.fromRGB(185, 190, 210)
+statusLbl.Font = Enum.Font.GothamSemibold
+statusLbl.TextSize = 11
+statusLbl.TextXAlignment = Enum.TextXAlignment.Left
+statusLbl.TextTruncate = Enum.TextTruncate.AtEnd
+statusLbl.Parent = card
+
+local barTrack = Instance.new("Frame")
+barTrack.Size = UDim2.new(1, -24, 0, 6)
+barTrack.Position = UDim2.new(0, 12, 0, 56)
+barTrack.BackgroundColor3 = Color3.fromRGB(40, 40, 52)
+barTrack.BorderSizePixel = 0
+barTrack.Parent = card
+
+local trackCorner = Instance.new("UICorner")
+trackCorner.CornerRadius = UDim.new(0, 3)
+trackCorner.Parent = barTrack
+
+local barFill = Instance.new("Frame")
+barFill.Size = UDim2.new(0.15, 0, 1, 0)
+barFill.BackgroundColor3 = Color3.fromRGB(55, 115, 205)
+barFill.BorderSizePixel = 0
+barFill.Parent = barTrack
+
+local fillCorner = Instance.new("UICorner")
+fillCorner.CornerRadius = UDim.new(0, 3)
+fillCorner.Parent = barFill
+
+local function setProgress(text, pct, color)
+	statusLbl.Text = text
+	if color then
+		barFill.BackgroundColor3 = color
+	end
+	TweenService:Create(barFill, TweenInfo.new(0.2, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+		Size = UDim2.new(math.clamp(pct, 0, 1), 0, 1, 0)
+	}):Play()
+end
+
+local function closeLoader(delaySec)
+	task.delay(delaySec or 1.5, function()
+		if not loaderGui or not loaderGui.Parent then return end
+		local outTween = TweenService:Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
+			Position = UDim2.new(1, 20, 1, -90)
+		})
+		outTween:Play()
+		outTween.Completed:Wait()
+		if loaderGui then
+			loaderGui:Destroy()
+		end
+	end)
+end
+
+TweenService:Create(card, TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {
+	Position = UDim2.new(1, -306, 1, -90)
+}):Play()
+
+task.wait(0.25)
+
+local entry = PlaceOverrides[game.PlaceId] or GameRegistry[game.GameId]
+
+if not entry then
+	setProgress("Unsupported GameId: " .. universeId, 1, Color3.fromRGB(205, 65, 65))
+	closeLoader(3)
+	return
+end
+
+setProgress("Found " .. entry.Name .. " | Fetching...", 0.45, Color3.fromRGB(55, 115, 205))
+
+local okFetch, source = pcall(function()
+	return game:HttpGet(entry.Url)
+end)
+
+if not okFetch or type(source) ~= "string" or source == "" then
+	setProgress("Failed to fetch script!", 1, Color3.fromRGB(205, 65, 65))
+	closeLoader(3)
+	return
+end
+
+setProgress("Compiling " .. entry.Name .. "...", 0.75, Color3.fromRGB(55, 115, 205))
+
+local chunk, compileErr = loadstring(source)
+if not chunk then
+	setProgress("Compile error: " .. tostring(compileErr), 1, Color3.fromRGB(205, 65, 65))
+	warn("[Zirc Loader] Compile error:", compileErr)
+	closeLoader(4)
+	return
+end
+
+setProgress("Loaded! Config: Zirc_" .. universeId .. ".json", 1, Color3.fromRGB(46, 175, 95))
+closeLoader(1.6)
+
+task.spawn(chunk)
